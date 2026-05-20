@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>甘蔗品種智慧辨識系統</title>
+    <!-- 載入 Google TensorFlow.js 與 Teachable Machine 核心套件 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #f7f9fa;
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 { color: #1e4620; margin-bottom: 25px; }
+        #image-preview {
+            max-width: 100%;
+            max-height: 350px;
+            margin: 20px auto;
+            border-radius: 8px;
+            display: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        #result-container {
+            margin-top: 25px;
+            padding: 15px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 8px;
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+        /* 隱藏預設按鈕，做出好看的拍照/上傳按鈕 */
+        .upload-btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #4caf50;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .upload-btn:hover { background-color: #43a047; }
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🌾 甘蔗品種辨識系統</h1>
+    
+    <!-- 支援手機點擊直接打開相機拍照或選相簿 -->
+    <label class="upload-btn">
+        📷 拍攝或上傳甘蔗照片 (葉耳/莖/芽)
+        <input type="file" accept="image/*" id="image-selector">
+    </label>
+    
+    <br>
+    <img id="image-preview" src="" alt="甘蔗特徵預覽">
+    <div id="result-container">系統載入中，請稍候...</div>
+</div>
+
+<script>
+    // 你的專屬 Teachable Machine 模型雲端網址
+    const MODEL_URL = "https://teachablemachine.withgoogle.com/models/rm2MpdYmu/";
+    let model, maxPredictions;
+
+    // 初始化模型
+    async function init() {
+        const modelURL = MODEL_URL + "model.json";
+        const metadataURL = MODEL_URL + "metadata.json";
+        
+        try {
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+            document.getElementById("result-container").innerText = "請上傳照片進行辨識";
+            document.getElementById("result-container").style.backgroundColor = "#e3f2fd";
+            document.getElementById("result-container").style.color = "#1565c0";
+        } catch (error) {
+            document.getElementById("result-container").innerText = "模型載入失敗，請檢查網路連線。";
+            document.getElementById("result-container").style.backgroundColor = "#ffebee";
+            document.getElementById("result-container").style.color = "#c62828";
+        }
+    }
+
+    // 監聽圖片上傳事件
+    document.getElementById("image-selector").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+            const img = document.getElementById("image-preview");
+            img.src = event.target.result;
+            img.style.display = "block";
+            
+            const resultDiv = document.getElementById("result-container");
+            resultDiv.innerText = "🔍 AI 正在辨識特徵中...";
+            resultDiv.style.backgroundColor = "#fff3e0";
+            resultDiv.style.color = "#ef6c00";
+
+            // 確保圖片完全載入後再進行預測
+            img.onload = async () => {
+                const prediction = await model.predict(img);
+                
+                // 尋找信心度最高（最像）的品種
+                let highestPred = { className: "", probability: 0 };
+                for (let i = 0; i < maxPredictions; i++) {
+                    if (prediction[i].probability > highestPred.probability) {
+                        highestPred = prediction[i];
+                    }
+                }
+                
+                // 轉換為百分比並顯示結果
+                const confidence = (highestPred.probability * 100).toFixed(1);
+                resultDiv.innerText = `辨識結果：${highestPred.className} (信心度: ${confidence}%)`;
+                resultDiv.style.backgroundColor = "#e8f5e9";
+                resultDiv.style.color = "#2e7d32";
+            };
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // 啟動載入
+    init();
+</script>
+
+</body>
+</html>
